@@ -16,7 +16,8 @@
           border-radius:12px; overflow:hidden; touch-action:none; }
   #basket { position:absolute; bottom:10px; width:80px; height:20px; background:var(--accent);
             border-radius:10px; }
-  .star { position:absolute; font-size:28px; user-select:none; }
+  .star { position:absolute; font-size:28px; line-height:1; user-select:none; }
+  .gold { font-size:48px; filter:drop-shadow(0 0 10px var(--accent)); }
   button:focus-visible { outline:3px solid #fff; outline-offset:2px; }
   button { margin-top:12px; font-size:18px; padding:10px 24px; border:0; border-radius:8px;
            background:var(--accent); color:#000; cursor:pointer; }
@@ -28,12 +29,14 @@
   <div id="info"><span>Điểm: <b id="score">0</b></span><span>Mạng: <b id="lives">5</b></span></div>
   <div id="game"><div id="basket"></div></div>
   <button id="start">Bắt đầu</button>
-  <p>Di chuột / kéo ngón tay để di chuyển giỏ. Hứng ⭐ được 1 điểm, để rơi mất 1 mạng. Tránh 💣!</p>
+  <p>Di chuột / kéo ngón tay để di chuyển giỏ. Hứng ⭐ được 1 điểm, để rơi mất 1 mạng. 🌟 hiếm gặp, hứng được 5 điểm (để rơi không sao). Tránh 💣!</p>
 <script>
 // ====== CÀI ĐẶT GAME (đổi các số này để thay đổi độ khó) ======
 const TOC_DO_ROI = 1.3;      // sao rơi nhanh cỡ nào (trước là 2)
 const TANG_TOC = 0.1;        // mỗi điểm làm sao rơi nhanh thêm
 const TI_LE_BOM = 0.2;       // 20% vật rơi là bom
+const TI_LE_SAO_VANG = 0.05; // 5% vật rơi là sao vàng to
+const DIEM_SAO_VANG = 5;     // điểm khi hứng sao vàng
 const SO_MANG = 5;
 
 const game = document.getElementById('game');
@@ -53,13 +56,16 @@ game.addEventListener('touchmove', e => { moveBasket(e.touches[0].clientX); e.pr
 
 function spawn() {
   const el = document.createElement('div');
-  const isBomb = Math.random() < TI_LE_BOM;
-  el.className = 'star';
-  el.textContent = isBomb ? '💣' : '⭐';
-  const x = Math.random() * (game.clientWidth - 30);
+  const r = Math.random();
+  const isBomb = r < TI_LE_BOM;
+  const isGold = !isBomb && r < TI_LE_BOM + TI_LE_SAO_VANG;
+  const size = isGold ? 48 : 30;
+  el.className = isGold ? 'star gold' : 'star';
+  el.textContent = isBomb ? '💣' : isGold ? '🌟' : '⭐';
+  const x = Math.random() * (game.clientWidth - size);
   el.style.left = x + 'px';
   game.appendChild(el);
-  items.push({ el, x, y: -30, isBomb });
+  items.push({ el, x, y: -size, isBomb, isGold, size });
 }
 
 function loop() {
@@ -71,13 +77,14 @@ function loop() {
   items = items.filter(it => {
     it.y += speed;
     it.el.style.top = it.y + 'px';
-    const caught = it.y > bottom - 50 && it.y < bottom - 10 && it.x + 28 > basketX && it.x < basketX + 80;
+    const day = it.y + it.size; // mép dưới của vật rơi
+    const caught = day > bottom - 25 && day < bottom + 5 && it.x + it.size - 2 > basketX && it.x < basketX + 80;
     if (caught) {
-      if (it.isBomb) lives--; else score++;
+      if (it.isBomb) lives--; else score += it.isGold ? DIEM_SAO_VANG : 1;
       it.el.remove(); return false;
     }
     if (it.y > bottom) {
-      if (!it.isBomb) lives--;
+      if (!it.isBomb && !it.isGold) lives--;
       it.el.remove(); return false;
     }
     return true;
