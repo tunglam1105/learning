@@ -17,6 +17,8 @@
   #basket { position:absolute; bottom:10px; width:80px; height:20px; background:var(--accent);
             border-radius:10px; }
   .star { position:absolute; font-size:28px; line-height:1; user-select:none; }
+  #best { position:absolute; top:8px; right:12px; z-index:1; font-size:16px; font-weight:600;
+          color:var(--accent); font-variant-numeric:tabular-nums; pointer-events:none; }
   .gold { font-size:48px; filter:drop-shadow(0 0 10px var(--accent)); }
   button:focus-visible { outline:3px solid #fff; outline-offset:2px; }
   button { margin-top:12px; font-size:18px; padding:10px 24px; border:0; border-radius:8px;
@@ -27,7 +29,7 @@
 <body>
   <h1>⭐ Hái Sao</h1>
   <div id="info"><span>Điểm: <b id="score">0</b></span><span>Mạng: <b id="lives">5</b></span></div>
-  <div id="game"><div id="basket"></div></div>
+  <div id="game"><div id="best">🏆 Kỷ lục: <span id="bestScore">0</span></div><div id="basket"></div></div>
   <button id="start">Bắt đầu</button>
   <p>Di chuột / kéo ngón tay để di chuyển giỏ. Hứng ⭐ được 1 điểm, để rơi mất 1 mạng. 🌟 hiếm gặp, hứng được 5 điểm (để rơi không sao). Tránh 💣!</p>
 <script>
@@ -44,6 +46,11 @@ const basket = document.getElementById('basket');
 const scoreEl = document.getElementById('score');
 const livesEl = document.getElementById('lives');
 const startBtn = document.getElementById('start');
+const bestEl = document.getElementById('bestScore');
+// Điểm cao nhất được lưu trong trình duyệt của bạn (mở lại trang vẫn còn)
+let best = 0;
+try { best = Number(localStorage.getItem('haiSaoKyLuc')) || 0; } catch (e) {}
+bestEl.textContent = best;
 let items = [], score = 0, lives = SO_MANG, running = false, basketX = 200, timer = 0;
 
 function moveBasket(clientX) {
@@ -91,9 +98,15 @@ function loop() {
   });
   scoreEl.textContent = score;
   livesEl.textContent = lives;
+  if (score > best) bestEl.textContent = score;
   if (lives <= 0) {
     running = false;
-    startBtn.textContent = 'Chơi lại (điểm: ' + score + ')';
+    const kyLucMoi = score > best;
+    if (kyLucMoi) {
+      best = score;
+      try { localStorage.setItem('haiSaoKyLuc', best); } catch (e) {}
+    }
+    startBtn.textContent = (kyLucMoi ? '🎉 Kỷ lục mới! ' : '') + 'Chơi lại (điểm: ' + score + ')';
     startBtn.style.display = 'inline-block';
     return;
   }
