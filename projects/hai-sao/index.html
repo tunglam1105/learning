@@ -19,6 +19,9 @@
   .star { position:absolute; font-size:28px; line-height:1; user-select:none; }
   #best { position:absolute; top:8px; right:12px; z-index:1; font-size:16px; font-weight:600;
           color:var(--accent); font-variant-numeric:tabular-nums; pointer-events:none; }
+  .hat { position:absolute; width:10px; height:10px; border-radius:50%; pointer-events:none;
+         box-shadow:0 0 10px 2px currentColor; z-index:2; }
+  #am { background:none; border:0; font-size:20px; cursor:pointer; padding:0 4px; margin:0; color:inherit; }
   .gold { font-size:48px; filter:drop-shadow(0 0 10px var(--accent)); }
   button:focus-visible { outline:3px solid #fff; outline-offset:2px; }
   button { margin-top:12px; font-size:18px; padding:10px 24px; border:0; border-radius:8px;
@@ -28,7 +31,7 @@
 </head>
 <body>
   <h1>⭐ Hái Sao</h1>
-  <div id="info"><span>Điểm: <b id="score">0</b></span><span>Mạng: <b id="lives">5</b></span></div>
+  <div id="info"><span>Điểm: <b id="score">0</b></span><span>Mạng: <b id="lives">5</b></span><button id="am" type="button" aria-label="Bật/tắt âm thanh">🔊</button></div>
   <div id="game"><div id="best">🏆 Kỷ lục: <span id="bestScore">0</span></div><div id="basket"></div></div>
   <button id="start">Bắt đầu</button>
   <p>Di chuột / kéo ngón tay để di chuyển giỏ. Hứng ⭐ được 1 điểm, để rơi mất 1 mạng. 🌟 hiếm gặp, hứng được 5 điểm (để rơi không sao). Tránh 💣!</p>
@@ -40,6 +43,7 @@ const TI_LE_BOM = 0.2;       // 20% vật rơi là bom
 const TI_LE_SAO_VANG = 0.05; // 5% vật rơi là sao vàng to
 const DIEM_SAO_VANG = 5;     // điểm khi hứng sao vàng
 const SO_MANG = 5;
+const SO_HAT_PHAO_HOA = 14;  // số hạt pháo hoa khi hứng sao thường (sao vàng gấp đôi)
 
 const game = document.getElementById('game');
 const basket = document.getElementById('basket');
@@ -75,6 +79,63 @@ function spawn() {
   items.push({ el, x, y: -size, isBomb, isGold, size });
 }
 
+// ====== HIỆU ỨNG PHÁO HOA ======
+const MAU = {
+  thuong: ['#facc15', '#fde68a', '#ffffff'],
+  vang:   ['#facc15', '#fb923c', '#f472b6', '#60a5fa', '#4ade80'],
+  bom:    ['#ef4444', '#f97316', '#6b7280'],
+};
+const itChuyenDong = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function phaoHoa(x, y, loai) {
+  const mau = MAU[loai];
+  const soHat = itChuyenDong ? 4 : (loai === 'vang' ? SO_HAT_PHAO_HOA * 2 : SO_HAT_PHAO_HOA);
+  const xa = loai === 'vang' ? 110 : 60; // pháo hoa sao vàng bay xa hơn
+  for (let i = 0; i < soHat; i++) {
+    const hat = document.createElement('div');
+    hat.className = 'hat';
+    hat.style.left = x + 'px';
+    hat.style.top = y + 'px';
+    hat.style.background = hat.style.color = mau[i % mau.length];
+    game.appendChild(hat);
+    const goc = Math.random() * Math.PI * 2;          // hướng bay ngẫu nhiên
+    const quang = xa * (0.5 + Math.random() * 0.5);   // bay xa bao nhiêu
+    const dx = Math.cos(goc) * quang;
+    const dy = Math.sin(goc) * quang - 20;            // hơi bay lên trên
+    hat.animate([
+      { transform: 'translate(-50%, -50%) scale(1.4)', opacity: 1 },
+      { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(1)`, opacity: 1, offset: 0.6 },
+      { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy + 25}px)) scale(0.3)`, opacity: 0 },
+    ], { duration: 700 + Math.random() * 400, easing: 'ease-out' }).onfinish = () => hat.remove();
+  }
+  // giỏ nhún nhẹ
+  basket.animate([{ transform: 'scaleY(0.6)' }, { transform: 'scaleY(1)' }], { duration: 200 });
+}
+
+// ====== ÂM THANH (tự tạo bằng trình duyệt, không cần file) ======
+let amCtx = null, batAm = true;
+const nutAm = document.getElementById('am');
+nutAm.onclick = () => { batAm = !batAm; nutAm.textContent = batAm ? '🔊' : '🔇'; };
+function chuanBiAm() {
+  try { amCtx = amCtx || new (window.AudioContext || window.webkitAudioContext)(); amCtx.resume(); } catch (e) {}
+}
+function not(tanSo, batDau, dai, kieu = 'sine', to = 0.2) {
+  const t = amCtx.currentTime + batDau;
+  const dao = amCtx.createOscillator(), loa = amCtx.createGain();
+  dao.type = kieu;
+  dao.frequency.setValueAtTime(tanSo, t);
+  loa.gain.setValueAtTime(to, t);
+  loa.gain.exponentialRampToValueAtTime(0.001, t + dai);
+  dao.connect(loa).connect(amCtx.destination);
+  dao.start(t);
+  dao.stop(t + dai);
+}
+function amThanh(loai) {
+  if (!amCtx || !batAm) return;
+  if (loai === 'thuong') { not(880, 0, 0.12); not(1320, 0.05, 0.15); }           // "ting"
+  else if (loai === 'vang') { [523, 659, 784, 1047].forEach((f, i) => not(f, i * 0.07, 0.3, 'triangle')); } // "tinh tinh tinh tinh!"
+  else { not(140, 0, 0.35, 'sawtooth', 0.15); }                                    // "bùm" khi hứng bom
+}
+
 function loop() {
   if (!running) return;
   timer++;
@@ -88,6 +149,9 @@ function loop() {
     const caught = day > bottom - 25 && day < bottom + 5 && it.x + it.size - 2 > basketX && it.x < basketX + 80;
     if (caught) {
       if (it.isBomb) lives--; else score += it.isGold ? DIEM_SAO_VANG : 1;
+      const loai = it.isBomb ? 'bom' : it.isGold ? 'vang' : 'thuong';
+      phaoHoa(it.x + it.size / 2, bottom - 25, loai);
+      amThanh(loai);
       it.el.remove(); return false;
     }
     if (it.y > bottom) {
@@ -114,6 +178,7 @@ function loop() {
 }
 
 startBtn.onclick = () => {
+  chuanBiAm(); // trình duyệt chỉ cho phát tiếng sau khi bạn bấm nút
   items.forEach(it => it.el.remove());
   items = []; score = 0; lives = SO_MANG; timer = 0; running = true;
   startBtn.style.display = 'none';
