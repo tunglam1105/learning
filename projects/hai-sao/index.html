@@ -25,16 +25,16 @@
 </head>
 <body>
   <h1>⭐ Hái Sao</h1>
-  <div id="info"><span>Điểm: <b id="score">0</b></span><span>Mạng: <b id="lives">3</b></span></div>
+  <div id="info"><span>Điểm: <b id="score">0</b></span><span>Mạng: <b id="lives">5</b></span></div>
   <div id="game"><div id="basket"></div></div>
   <button id="start">Bắt đầu</button>
   <p>Di chuột / kéo ngón tay để di chuyển giỏ. Hứng ⭐ được 1 điểm, để rơi mất 1 mạng. Tránh 💣!</p>
 <script>
 // ====== CÀI ĐẶT GAME (đổi các số này để thay đổi độ khó) ======
-const TOC_DO_ROI = 2;        // sao rơi nhanh cỡ nào
+const TOC_DO_ROI = 1.3;      // sao rơi nhanh cỡ nào (trước là 2)
 const TANG_TOC = 0.1;        // mỗi điểm làm sao rơi nhanh thêm
 const TI_LE_BOM = 0.2;       // 20% vật rơi là bom
-const SO_MANG = 3;
+const SO_MANG = 5;
 
 const game = document.getElementById('game');
 const basket = document.getElementById('basket');
