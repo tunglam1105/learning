@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hái Sao</title>
+<style>
+  :root { --bg:#0f172a; --fg:#f8fafc; --accent:#facc15; --muted:#94a3b8; color-scheme:dark; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font-family:system-ui,sans-serif;
+         display:flex; flex-direction:column; align-items:center; padding-block:16px;
+         padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px)); }
+  h1 { margin:8px 0; }
+  #info { display:flex; gap:24px; font-size:18px; margin-bottom:8px; }
+  #game { position:relative; width:100%; max-width:480px; height:420px; background:#1e293b;
+          border-radius:12px; overflow:hidden; touch-action:none; }
+  #basket { position:absolute; bottom:10px; width:80px; height:20px; background:var(--accent);
+            border-radius:10px; }
+  .star { position:absolute; font-size:28px; user-select:none; }
+  button:focus-visible { outline:3px solid #fff; outline-offset:2px; }
+  button { margin-top:12px; font-size:18px; padding:10px 24px; border:0; border-radius:8px;
+           background:var(--accent); color:#000; cursor:pointer; }
+  p { color:var(--muted); text-align:center; max-width:480px; }
+</style>
+</head>
+<body>
+  <h1>⭐ Hái Sao</h1>
+  <div id="info"><span>Điểm: <b id="score">0</b></span><span>Mạng: <b id="lives">3</b></span></div>
+  <div id="game"><div id="basket"></div></div>
+  <button id="start">Bắt đầu</button>
+  <p>Di chuột / kéo ngón tay để di chuyển giỏ. Hứng ⭐ được 1 điểm, để rơi mất 1 mạng. Tránh 💣!</p>
+<script>
+// ====== CÀI ĐẶT GAME (đổi các số này để thay đổi độ khó) ======
+const TOC_DO_ROI = 2;        // sao rơi nhanh cỡ nào
+const TANG_TOC = 0.1;        // mỗi điểm làm sao rơi nhanh thêm
+const TI_LE_BOM = 0.2;       // 20% vật rơi là bom
+const SO_MANG = 3;
+
+const game = document.getElementById('game');
+const basket = document.getElementById('basket');
+const scoreEl = document.getElementById('score');
+const livesEl = document.getElementById('lives');
+const startBtn = document.getElementById('start');
+let items = [], score = 0, lives = SO_MANG, running = false, basketX = 200, timer = 0;
+
+function moveBasket(clientX) {
+  const r = game.getBoundingClientRect();
+  basketX = Math.max(0, Math.min(r.width - 80, clientX - r.left - 40));
+  basket.style.left = basketX + 'px';
+}
+game.addEventListener('mousemove', e => moveBasket(e.clientX));
+game.addEventListener('touchmove', e => { moveBasket(e.touches[0].clientX); e.preventDefault(); }, { passive:false });
+
+function spawn() {
+  const el = document.createElement('div');
+  const isBomb = Math.random() < TI_LE_BOM;
+  el.className = 'star';
+  el.textContent = isBomb ? '💣' : '⭐';
+  const x = Math.random() * (game.clientWidth - 30);
+  el.style.left = x + 'px';
+  game.appendChild(el);
+  items.push({ el, x, y: -30, isBomb });
+}
+
+function loop() {
+  if (!running) return;
+  timer++;
+  if (timer % 50 === 0) spawn();
+  const speed = TOC_DO_ROI + score * TANG_TOC;
+  const bottom = game.clientHeight;
+  items = items.filter(it => {
+    it.y += speed;
+    it.el.style.top = it.y + 'px';
+    const caught = it.y > bottom - 50 && it.y < bottom - 10 && it.x + 28 > basketX && it.x < basketX + 80;
+    if (caught) {
+      if (it.isBomb) lives--; else score++;
+      it.el.remove(); return false;
+    }
+    if (it.y > bottom) {
+      if (!it.isBomb) lives--;
+      it.el.remove(); return false;
+    }
+    return true;
+  });
+  scoreEl.textContent = score;
+  livesEl.textContent = lives;
+  if (lives <= 0) {
+    running = false;
+    startBtn.textContent = 'Chơi lại (điểm: ' + score + ')';
+    startBtn.style.display = 'inline-block';
+    return;
+  }
+  requestAnimationFrame(loop);
+}
+
+startBtn.onclick = () => {
+  items.forEach(it => it.el.remove());
+  items = []; score = 0; lives = SO_MANG; timer = 0; running = true;
+  startBtn.style.display = 'none';
+  loop();
+};
+moveBasket(game.getBoundingClientRect().left + 240);
+</script>
+</body>
+</html>
